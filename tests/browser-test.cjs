@@ -1,0 +1,15 @@
+const {webkit}=require('playwright');const assert=require('node:assert/strict');
+(async()=>{const browser=await webkit.launch({headless:true});
+try{const page=await browser.newPage({viewport:{width:320,height:670},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(require('node:url').pathToFileURL(require('node:path').join(__dirname,'../index.html')).href);
+assert.equal(await page.locator('#board button').count(),81);
+assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+const cell=(x,y)=>page.locator('#board button').nth(y*9+x);
+await cell(4,6).tap();assert.match(await cell(4,5).getAttribute('class'),/legal/);await cell(4,5).tap();assert.match(await page.locator('#status').innerText(),/後手/);
+await cell(4,2).tap();await cell(4,3).tap();assert.match(await page.locator('#status').innerText(),/先手/);
+await cell(4,5).focus();await page.keyboard.press('ArrowLeft');assert.equal(await page.evaluate(()=>document.activeElement===document.querySelectorAll('#board button')[5*9+3]),true);
+await page.evaluate(()=>{state={board:ShogiRules.blank(),hands:ShogiRules.emptyHands(),turn:'S'};state.board[8][8]=ShogiRules.token('S','K');state.board[0][8]=ShogiRules.token('G','K');state.board[3][4]=ShogiRules.token('S','P');selected=null;pending=null;ended=false;history=[{key:positionKey(state)}];render()});
+await cell(4,3).tap();await cell(4,2).tap();assert.equal(await page.locator('#promotion').isVisible(),true);await page.locator('#promote').tap();assert.match(await cell(4,2).getAttribute('aria-label'),/と/);
+await page.evaluate(()=>{state={board:ShogiRules.blank(),hands:ShogiRules.emptyHands(),turn:'S'};state.board[8][8]=ShogiRules.token('S','K');state.board[0][8]=ShogiRules.token('G','K');state.hands.S.P=1;selected=null;pending=null;ended=false;history=[{key:positionKey(state)}];render()});
+await page.locator('#handS button').tap();assert.match(await cell(3,4).getAttribute('class'),/legal/);await cell(3,4).tap();assert.match(await cell(3,4).getAttribute('aria-label'),/歩/);assert.match(await page.locator('#handS').innerText(),/なし/);
+page.once('dialog',d=>d.accept());await page.locator('#resign').tap();assert.match(await page.locator('#status').innerText(),/勝ち/);await page.locator('#restart').tap();assert.match(await page.locator('#status').innerText(),/先手/);assert.equal(await page.locator('.piece').count(),40);assert.deepEqual(errors,[]);console.log('WebKit mobile: 81 cells, no 320px horizontal overflow, actual taps, alternating turns, keyboard focus, promotion, resignation and restart PASS');
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
